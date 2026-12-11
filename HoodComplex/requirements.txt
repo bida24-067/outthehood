@@ -1,0 +1,31 @@
+# Core data & modeling
+pandas>=2.2.0
+numpy>=1.26.0
+scikit-learn>=1.5.0
+lightgbm>=4.5.0
+xgboost>=2.1.0
+
+# Technical indicators
+pandas-ta>=0.3.14b0
+
+# Backtesting
+backtesting>=0.3.2
+
+# Model serialization
+joblib>=1.4.0
+
+# API clients
+oandapyV20>=0.5.1
+requests>=2.31.0
+python-dotenv>=1.0.0
+
+# Hugging Face (auxiliary sentiment only)
+transformers>=4.46.0
+torch>=2.5.0
+
+# Dashboard (Phase 7)
+streamlit>=1.35.0
+plotly>=5.22.0
+
+# Utilities
+pyyaml>=6.0.1

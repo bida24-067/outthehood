@@ -1,0 +1,52 @@
+# HoodComplex Configuration
+
+# Data source
+data_source: oanda  # options: oanda, twelvedata
+
+# OANDA API settings
+oanda:
+  api_key: ""  # Set via environment variable OANDA_API_KEY
+  account_id: ""  # Set via environment variable OANDA_ACCOUNT_ID
+  environment: practice  # options: practice, live
+
+# Twelve Data API settings
+twelvedata:
+  api_key: ""  # Set via environment variable TWELVEDATA_API_KEY
+
+# Forex pairs to trade
+pairs:
+  - EUR_USD
+  - USD_JPY
+  - GBP_USD
+
+# Timeframes
+timeframes:
+  - H1
+  - H4
+  - D
+
+# Data storage
+data_dir: ./data
+raw_dir: ./data/raw
+processed_dir: ./data/processed
+features_dir: ./data/features
+
+# Model settings
+model:
+  type: lightgbm  # options: lightgbm, xgboost
+  target_horizon: 4  # predict direction 4 candles ahead
+  train_test_split: 0.8
+  random_state: 42
+
+# Risk management
+risk:
+  risk_per_trade: 0.02  # 2% of account per trade
+  min_risk_reward: 2.0  # 1:2 minimum
+  max_drawdown: 0.20  # 20% max drawdown circuit breaker
+  stop_loss_atr_multiplier: 1.5
+  take_profit_atr_multiplier: 3.0
+
+# Inference settings
+inference:
+  min_confidence: 0.6  # minimum confidence to generate signal
+  update_interval: 3600  # seconds between inference runs (1 hour)

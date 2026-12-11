@@ -1,0 +1,117 @@
+name: Scheduled Model Training
+
+on:
+  # Run daily at 02:00 UTC for automatic model retraining
+  schedule:
+    - cron: '0 2 * * *'
+  # Allow manual triggering from the GitHub Actions tab
+  workflow_dispatch:
+    inputs:
+      force_retrain:
+        description: 'Force retraining even if model is recent'
+        required: false
+        default: 'false'
+      symbol:
+        description: 'Deriv symbol to train on'
+        required: false
+        default: 'OTC_DJI'
+
+jobs:
+  train-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pydantic-settings
+
+      - name: Fetch historical data from Deriv
+        run: |
+          python -c "
+          from src.data_pipeline.ingest import ingest_historical
+          import asyncio
+          df = asyncio.run(ingest_historical('OTC_DJI', count=5000))
+          print(f'Ingested {len(df)} ticks from Deriv')
+          "
+
+      - name: Fetch additional data from Yahoo Finance
+        run: |
+          python -c "
+          from src.data_pipeline.yfinance_fetch import fetch_yfinance_1min
+          df = fetch_yfinance_1min(days=60)
+          print(f'Fetched {len(df)} rows from Yahoo Finance')
+          "
+
+      - name: Train model with hyperparameter tuning
+        run: |
+          python -c "
+          from src.data_pipeline.ingest import load_historical
+          from src.features.feature_engineer import FeatureEngineer
+          from src.models.model_improvement import ModelImprover
+
+          df = load_historical('OTC_DJI')
+          fe = FeatureEngineer()
+          feat_df = fe.build_features(df)
+          feature_cols = fe.get_feature_columns(feat_df)
+
+          improver = ModelImprover(n_splits=5)
+          trainer = improver.train_improved_model(
+              feat_df,
+              feature_cols,
+              tune=True,
+              feature_select=True,
+              n_features=15,
+          )
+
+          trainer.save()
+          print(f'Model saved. Accuracy: {trainer.training_history[-1][\"mean_accuracy\"]:.4f}')
+          print(f'Model saved. AUC: {trainer.training_history[-1][\"mean_auc\"]:.4f}')
+          "
+
+      - name: Validate model performance
+        run: |
+          python -c "
+          from pathlib import Path
+          from src.models.model_trainer import ModelTrainer
+
+          model_path = Path('models/lightgbm_model.joblib')
+          if not model_path.exists():
+              raise SystemExit('Model file not found - training failed')
+
+          trainer = ModelTrainer.load(model_path)
+          history = trainer.training_history[-1]
+          accuracy = history.get('mean_accuracy', 0)
+          auc = history.get('mean_auc', 0)
+
+          print(f'Model validation: accuracy={accuracy:.4f}, auc={auc:.4f}')
+
+          if accuracy < 0.50:
+              raise SystemExit(f'Model accuracy too low: {accuracy:.4f}')
+          if auc < 0.50:
+              raise SystemExit(f'Model AUC too low: {auc:.4f}')
+
+          print('Model validation passed')
+          "
+
+      - name: Upload model artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lightgbm-model
+          path: models/lightgbm_model.joblib
+          retention-days: 7
+
+      - name: Notify training completion
+        run: |
+          echo "Model training completed successfully at $(date)"
+          echo "Model artifact uploaded for potential deployment"

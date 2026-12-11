@@ -1,0 +1,16 @@
+services:
+  hoodcomplex:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - HOODCOMPLEX_ENVIRONMENT=production
+      - DERIV_USE_DEMO=true
+      - MODEL_MIN_PROBABILITY=0.55
+      - RISK_RISK_PER_TRADE=0.01
+      - RISK_MAX_DAILY_LOSS=0.05
+      - RISK_CIRCUIT_BREAKER_LOSSES=5
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+    restart: unless-stopped
